@@ -1,0 +1,23 @@
+{
+  "name": "conversion-learning",
+  "version": "1.0.0",
+  "description": "Creating this funnel for conversions learning",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daudmirza/conversion-learning.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/daudmirza/conversion-learning/issues"
+  },
+  "homepage": "https://github.com/daudmirza/conversion-learning#readme",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
