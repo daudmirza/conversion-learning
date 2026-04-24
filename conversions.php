@@ -1,108 +1,3 @@
-<?php
-
-$publishableKey = "YOUR_PUBLISHABLE_KEY_HERE";
-$secretKey = "YOUR_SECRET_KEY_HERE";
-
-$products = [
-    "whey-protein-001" => [
-        "id" => "whey-protein-001",
-        "name" => "Whey Protein",
-        "price" => 10,
-        "amount" => 1000,
-        "image" => "https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?auto=format&fit=crop&w=900&q=80",
-        "description" => "High-quality whey protein for muscle recovery and growth."
-    ],
-    "creatine-002" => [
-        "id" => "creatine-002",
-        "name" => "Creatine Monohydrate",
-        "price" => 20,
-        "amount" => 2000,
-        "image" => "https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?auto=format&fit=crop&w=900&q=80",
-        "description" => "Pure creatine monohydrate to support strength and performance."
-    ],
-    "preworkout-003" => [
-        "id" => "preworkout-003",
-        "name" => "Pre Workout",
-        "price" => 30,
-        "amount" => 3000,
-        "image" => "https://images.unsplash.com/photo-1593095948071-474c5cc2989d?auto=format&fit=crop&w=900&q=80",
-        "description" => "Energy and focus formula to power your toughest workouts."
-    ]
-];
-
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    header("Content-Type: application/json");
-
-    $data = json_decode(file_get_contents("php://input"), true);
-
-    if (!$data) {
-        http_response_code(400);
-        echo json_encode(["error" => "Invalid request"]);
-        exit;
-    }
-
-    $email = trim($data["email"] ?? "");
-    $first = trim($data["firstName"] ?? "");
-    $last = trim($data["lastName"] ?? "");
-    $phone = trim($data["phone"] ?? "");
-    $productId = trim($data["productId"] ?? "");
-
-    if ($first === "" || $last === "" || $email === "" || $phone === "") {
-        http_response_code(400);
-        echo json_encode(["error" => "All contact fields are required"]);
-        exit;
-    }
-
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        http_response_code(400);
-        echo json_encode(["error" => "Invalid email address"]);
-        exit;
-    }
-
-    if (!isset($products[$productId])) {
-        http_response_code(400);
-        echo json_encode(["error" => "Invalid product selected"]);
-        exit;
-    }
-
-    $product = $products[$productId];
-
-    $postFields = [
-        "mode" => "payment",
-        "success_url" => "https://serv.funneladdons.com/daud/home.php?success=1",
-        "cancel_url" => "https://serv.funneladdons.com/daud/home.php?cancel=1",
-        "customer_email" => $email,
-
-        "line_items[0][price_data][currency]" => "usd",
-        "line_items[0][price_data][product_data][name]" => $product["name"],
-        "line_items[0][price_data][product_data][description]" => $product["description"],
-        "line_items[0][price_data][product_data][images][0]" => $product["image"],
-        "line_items[0][price_data][unit_amount]" => $product["amount"],
-        "line_items[0][quantity]" => 1,
-
-        "metadata[first_name]" => $first,
-        "metadata[last_name]" => $last,
-        "metadata[phone]" => $phone,
-        "metadata[product_id]" => $product["id"],
-        "metadata[product_name]" => $product["name"]
-    ];
-
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, "https://api.stripe.com/v1/checkout/sessions");
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_USERPWD, $secretKey . ":");
-    curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($postFields));
-
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    http_response_code($httpCode);
-    echo $response;
-    exit;
-}
-?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -133,7 +28,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       background: #fff;
       border-radius: 20px;
       padding: 30px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.06);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.06);
       margin-bottom: 30px;
     }
 
@@ -190,7 +85,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
     }
 
-    .error {
+    .error-message {
       font-size: 13px;
       color: #dc2626;
       margin-top: 6px;
@@ -208,7 +103,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       border: 1px solid #e5e7eb;
       border-radius: 18px;
       overflow: hidden;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.04);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.04);
     }
 
     .product-card img {
@@ -321,68 +216,75 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       <h1>Gym Supplements Store</h1>
       <p class="subtext">Fill in your details, then choose any supplement below to continue with Stripe checkout.</p>
 
-      <?php if (isset($_GET['success'])): ?>
-        <div class="status show success">Payment completed successfully.</div>
-      <?php endif; ?>
-
-      <?php if (isset($_GET['cancel'])): ?>
-        <div class="status show error">Payment was cancelled.</div>
-      <?php endif; ?>
+      <div id="paymentSuccess" class="status success">Payment completed successfully.</div>
+      <div id="paymentCancel" class="status error">Payment was cancelled.</div>
 
       <h2>Contact Form</h2>
 
       <div class="form-grid">
         <div class="form-group">
           <label for="firstName">First Name</label>
-          <input type="text" id="firstName" placeholder="Enter first name">
-          <div class="error" id="firstNameError"></div>
+          <input type="text" id="firstName" placeholder="Enter first name" />
+          <div class="error-message" id="firstNameError"></div>
         </div>
 
         <div class="form-group">
           <label for="lastName">Last Name</label>
-          <input type="text" id="lastName" placeholder="Enter last name">
-          <div class="error" id="lastNameError"></div>
+          <input type="text" id="lastName" placeholder="Enter last name" />
+          <div class="error-message" id="lastNameError"></div>
         </div>
 
         <div class="form-group full">
           <label for="email">Email</label>
-          <input type="email" id="email" placeholder="Enter email">
-          <div class="error" id="emailError"></div>
+          <input type="email" id="email" placeholder="Enter email" />
+          <div class="error-message" id="emailError"></div>
         </div>
 
         <div class="form-group full">
           <label for="phone">Phone</label>
-          <input type="tel" id="phone" placeholder="Enter phone number">
-          <div class="error" id="phoneError"></div>
+          <input type="tel" id="phone" placeholder="Enter phone number" />
+          <div class="error-message" id="phoneError"></div>
         </div>
       </div>
 
       <div id="statusBox" class="status"></div>
     </div>
 
-    <div class="products-grid">
-      <?php foreach ($products as $product): ?>
-        <div class="product-card">
-          <img src="<?php echo htmlspecialchars($product['image']); ?>" alt="<?php echo htmlspecialchars($product['name']); ?>">
-          <div class="product-content">
-            <div class="product-id"><?php echo htmlspecialchars($product['id']); ?></div>
-            <div class="product-title"><?php echo htmlspecialchars($product['name']); ?></div>
-            <div class="product-desc"><?php echo htmlspecialchars($product['description']); ?></div>
-            <div class="product-price">$<?php echo number_format($product['price'], 2); ?></div>
-            <button
-              class="checkout-btn"
-              data-product-id="<?php echo htmlspecialchars($product['id']); ?>"
-            >
-              Checkout with Stripe
-            </button>
-          </div>
-        </div>
-      <?php endforeach; ?>
-    </div>
+    <div class="products-grid" id="productsGrid"></div>
   </div>
 
   <script>
-    const stripe = Stripe("YOUR_PUBLISHABLE_KEY_HERE");
+    const publishableKey = "YOUR_PUBLISHABLE_KEY_HERE";
+    const stripe = Stripe(publishableKey);
+
+    const checkoutEndpoint = "YOUR_BACKEND_CHECKOUT_ENDPOINT_HERE";
+
+    const products = [
+      {
+        id: "whey-protein-001",
+        name: "Whey Protein",
+        price: 10,
+        amount: 1000,
+        image: "https://images.unsplash.com/photo-1579722821273-0f6c7d44362f?auto=format&fit=crop&w=900&q=80",
+        description: "High-quality whey protein for muscle recovery and growth."
+      },
+      {
+        id: "creatine-002",
+        name: "Creatine Monohydrate",
+        price: 20,
+        amount: 2000,
+        image: "https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?auto=format&fit=crop&w=900&q=80",
+        description: "Pure creatine monohydrate to support strength and performance."
+      },
+      {
+        id: "preworkout-003",
+        name: "Pre Workout",
+        price: 30,
+        amount: 3000,
+        image: "https://images.unsplash.com/photo-1593095948071-474c5cc2989d?auto=format&fit=crop&w=900&q=80",
+        description: "Energy and focus formula to power your toughest workouts."
+      }
+    ];
 
     const fields = {
       firstName: document.getElementById("firstName"),
@@ -399,7 +301,45 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     };
 
     const statusBox = document.getElementById("statusBox");
-    const buttons = document.querySelectorAll(".checkout-btn");
+    const productsGrid = document.getElementById("productsGrid");
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function renderProducts() {
+      productsGrid.innerHTML = products.map(product => `
+        <div class="product-card">
+          <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" />
+          <div class="product-content">
+            <div class="product-id">${escapeHtml(product.id)}</div>
+            <div class="product-title">${escapeHtml(product.name)}</div>
+            <div class="product-desc">${escapeHtml(product.description)}</div>
+            <div class="product-price">$${Number(product.price).toFixed(2)}</div>
+            <button class="checkout-btn" data-product-id="${escapeHtml(product.id)}">
+              Checkout with Stripe
+            </button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function showUrlStatusMessages() {
+      const params = new URLSearchParams(window.location.search);
+
+      if (params.has("success")) {
+        document.getElementById("paymentSuccess").classList.add("show");
+      }
+
+      if (params.has("cancel")) {
+        document.getElementById("paymentCancel").classList.add("show");
+      }
+    }
 
     function showStatus(message, type) {
       statusBox.textContent = message;
@@ -412,7 +352,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     function clearErrors() {
-      Object.values(errors).forEach(el => el.textContent = "");
+      Object.values(errors).forEach(el => {
+        el.textContent = "";
+      });
     }
 
     function validateEmail(email) {
@@ -458,55 +400,72 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
       return valid;
     }
 
-    buttons.forEach(button => {
-      button.addEventListener("click", async function () {
-        if (!validateForm()) return;
+    function setButtonsLoading(isLoading) {
+      document.querySelectorAll(".checkout-btn").forEach(btn => {
+        btn.disabled = isLoading;
+        btn.textContent = isLoading ? "Processing..." : "Checkout with Stripe";
+      });
+    }
 
-        const productId = this.getAttribute("data-product-id");
+    async function handleCheckout(button) {
+      if (!validateForm()) return;
 
-        buttons.forEach(btn => {
-          btn.disabled = true;
-          btn.textContent = "Processing...";
+      if (checkoutEndpoint === "YOUR_BACKEND_CHECKOUT_ENDPOINT_HERE") {
+        showStatus(
+          "Set checkoutEndpoint to your backend URL. A pure HTML file cannot safely create Stripe Checkout Sessions with a secret key.",
+          "error"
+        );
+        return;
+      }
+
+      const productId = button.getAttribute("data-product-id");
+
+      const payload = {
+        firstName: fields.firstName.value.trim(),
+        lastName: fields.lastName.value.trim(),
+        email: fields.email.value.trim(),
+        phone: fields.phone.value.trim(),
+        productId
+      };
+
+      try {
+        setButtonsLoading(true);
+
+        const res = await fetch(checkoutEndpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
         });
 
-        const payload = {
-          firstName: fields.firstName.value.trim(),
-          lastName: fields.lastName.value.trim(),
-          email: fields.email.value.trim(),
-          phone: fields.phone.value.trim(),
-          productId: productId
-        };
+        const data = await res.json();
 
-        try {
-          const res = await fetch("home.php", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload)
-          });
-
-          const data = await res.json();
-
-          if (!res.ok || !data.id) {
-            throw new Error(data.error || "Failed to create checkout session.");
-          }
-
-          const result = await stripe.redirectToCheckout({
-            sessionId: data.id
-          });
-
-          if (result.error) {
-            throw new Error(result.error.message);
-          }
-        } catch (err) {
-          showStatus(err.message || "Something went wrong.", "error");
-          buttons.forEach(btn => {
-            btn.disabled = false;
-            btn.textContent = "Checkout with Stripe";
-          });
+        if (!res.ok || !data.id) {
+          throw new Error(data.error || "Failed to create checkout session.");
         }
-      });
+
+        const result = await stripe.redirectToCheckout({
+          sessionId: data.id
+        });
+
+        if (result.error) {
+          throw new Error(result.error.message);
+        }
+      } catch (err) {
+        showStatus(err.message || "Something went wrong.", "error");
+        setButtonsLoading(false);
+      }
+    }
+
+    renderProducts();
+    showUrlStatusMessages();
+
+    document.addEventListener("click", event => {
+      const button = event.target.closest(".checkout-btn");
+      if (button) {
+        handleCheckout(button);
+      }
     });
   </script>
 </body>
